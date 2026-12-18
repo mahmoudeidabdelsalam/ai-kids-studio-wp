@@ -16,6 +16,7 @@ class AKS_Core_Settings {
 		add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
 		add_action( 'wp_ajax_aks_ai_test', array( __CLASS__, 'ajax_test_ai' ) );
+		add_action( 'wp_ajax_aks_svg_test', array( __CLASS__, 'ajax_test_svg' ) );
 		add_filter( 'rest_pre_serve_request', array( __CLASS__, 'send_cors_headers' ), 20, 4 );
 	}
 
@@ -32,6 +33,19 @@ class AKS_Core_Settings {
 		wp_send_json_success( $result );
 	}
 
+	/** Admin-ajax: test the Unlimited-SVG endpoint (admins only). */
+	public static function ajax_test_svg(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Not allowed.', 'ai-kids-studio-core' ) ), 403 );
+		}
+		check_ajax_referer( 'aks_svg_test', 'nonce' );
+		$result = AKS_Core_Svg_Converter::test_connection();
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		wp_send_json_success( $result );
+	}
+
 	public static function register_settings(): void {
 		$option_group = 'aks_core_settings';
 		$options      = array(
@@ -39,6 +53,11 @@ class AKS_Core_Settings {
 			'aks_ai_base_url'         => array( 'default' => 'https://api.openai.com/v1' ),
 			'aks_ai_api_key'          => array( 'default' => '' ),
 			'aks_ai_model'            => array( 'default' => 'gpt-4o-mini' ),
+			'aks_svg_base_url'        => array( 'default' => '', 'sanitize_callback' => 'esc_url_raw' ),
+			'aks_svg_api_key'         => array( 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
+			'aks_svg_model'           => array( 'default' => 'Unlimited-SVG', 'sanitize_callback' => 'sanitize_text_field' ),
+			'aks_svg_temperature'     => array( 'default' => 0.2, 'sanitize_callback' => static fn( $v ) => min( 1.0, max( 0.0, (float) $v ) ) ),
+			'aks_svg_timeout'         => array( 'default' => 900, 'sanitize_callback' => static fn( $v ) => min( 6000, max( 30, (int) $v ) ) ),
 			'aks_render_worker_url'   => array( 'default' => '' ),
 			'aks_render_worker_token'  => array( 'default' => '' ),
 			'aks_cors_origins'        => array( 'default' => "http://localhost:3000\nhttps://ai-kids-studio.example.com" ),
@@ -140,6 +159,67 @@ class AKS_Core_Settings {
 									var u = d.data && d.data.usage ? d.data.usage : {};
 									out.innerHTML = '<span style="color:#00a32a;">&#10003; ' + <?php echo wp_json_encode( __( 'OK', 'ai-kids-studio-core' ) ); ?> +
 										' (model: ' + (d.data.model || '?') + ', ' + (u.total_tokens || 0) + ' tokens, ' + (d.data.latency || 0) + 's)</span>';
+								} else {
+									out.innerHTML = '<span style="color:#d63638;">&#10007; ' + ((d && d.data && d.data.message) || 'Failed') + '</span>';
+								}
+							})
+							.catch(function () { out.textContent = 'Request failed'; })
+							.finally(function () { btn.disabled = false; });
+					});
+				})();
+				</script>
+
+				<h2><?php esc_html_e( 'Image → SVG (Unlimited-SVG)', 'ai-kids-studio-core' ); ?></h2>
+				<p><?php esc_html_e( 'Optional. Converts character/background images into editable SVG for 2D puppets. Needs a separately hosted Unlimited-SVG model served by vLLM (NVIDIA GPU) that exposes an OpenAI-compatible API, e.g. http://gpu-host:10000/v1. Leave the URL empty to disable; nothing is simulated.', 'ai-kids-studio-core' ); ?></p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th><label for="aks_svg_base_url"><?php esc_html_e( 'Endpoint base URL', 'ai-kids-studio-core' ); ?></label></th>
+						<td><input type="url" id="aks_svg_base_url" name="aks_svg_base_url" class="regular-text" placeholder="http://gpu-host:10000/v1" value="<?php echo esc_attr( get_option( 'aks_svg_base_url' ) ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><label for="aks_svg_api_key"><?php esc_html_e( 'API key (optional)', 'ai-kids-studio-core' ); ?></label></th>
+						<td><input type="password" id="aks_svg_api_key" name="aks_svg_api_key" class="regular-text" value="<?php echo esc_attr( get_option( 'aks_svg_api_key' ) ); ?>" autocomplete="new-password" /></td>
+					</tr>
+					<tr>
+						<th><label for="aks_svg_model"><?php esc_html_e( 'Served model name', 'ai-kids-studio-core' ); ?></label></th>
+						<td><input type="text" id="aks_svg_model" name="aks_svg_model" class="regular-text" value="<?php echo esc_attr( get_option( 'aks_svg_model', 'Unlimited-SVG' ) ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><label for="aks_svg_temperature"><?php esc_html_e( 'Temperature', 'ai-kids-studio-core' ); ?></label></th>
+						<td>
+							<input type="number" step="0.1" min="0" max="1" id="aks_svg_temperature" name="aks_svg_temperature" value="<?php echo esc_attr( get_option( 'aks_svg_temperature', 0.2 ) ); ?>" />
+							<p class="description"><?php esc_html_e( '0–0.3 for flat cartoon/diagram art, 0.5–0.8 for natural scenes and photos (model card guidance).', 'ai-kids-studio-core' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="aks_svg_timeout"><?php esc_html_e( 'Timeout (seconds)', 'ai-kids-studio-core' ); ?></label></th>
+						<td><input type="number" min="30" max="6000" id="aks_svg_timeout" name="aks_svg_timeout" value="<?php echo esc_attr( get_option( 'aks_svg_timeout', 900 ) ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Test connection', 'ai-kids-studio-core' ); ?></th>
+						<td>
+							<button type="button" class="button button-secondary" id="aks-svg-test-btn"><?php esc_html_e( 'Convert a test image', 'ai-kids-studio-core' ); ?></button>
+							<span id="aks-svg-test-result" style="margin-inline-start:8px;"></span>
+							<p class="description"><?php esc_html_e( 'Save the form first. Sends a generated image to the endpoint and checks that valid SVG comes back (can take a minute).', 'ai-kids-studio-core' ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<script>
+				(function () {
+					var btn = document.getElementById('aks-svg-test-btn');
+					var out = document.getElementById('aks-svg-test-result');
+					if (!btn) return;
+					btn.addEventListener('click', function () {
+						btn.disabled = true;
+						out.textContent = '<?php echo esc_js( __( 'Converting…', 'ai-kids-studio-core' ) ); ?>';
+						var fd = new FormData();
+						fd.append('action', 'aks_svg_test');
+						fd.append('nonce', <?php echo wp_json_encode( wp_create_nonce( 'aks_svg_test' ) ); ?>);
+						fetch('<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>', { method: 'POST', credentials: 'same-origin', body: fd })
+							.then(function (r) { return r.json(); })
+							.then(function (d) {
+								if (d && d.success) {
+									out.innerHTML = '<span style="color:#00a32a;">&#10003; OK (' + (d.data.elements || 0) + ' elements, ' + (d.data.latency || 0) + 's)</span>';
 								} else {
 									out.innerHTML = '<span style="color:#d63638;">&#10007; ' + ((d && d.data && d.data.message) || 'Failed') + '</span>';
 								}

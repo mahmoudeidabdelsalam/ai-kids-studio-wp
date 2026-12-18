@@ -114,7 +114,7 @@ class AKS_Core_AI_Provider {
 	 *
 	 * @return array{content: string, usage: array, latency: float}|WP_Error
 	 */
-	private static function request_completion( array $messages, float $temperature, bool $json_mode ): array {
+	private static function request_completion( array $messages, float $temperature, bool $json_mode ) {
 		$cfg     = self::config();
 		$api_key = (string) get_option( 'aks_ai_api_key' );
 

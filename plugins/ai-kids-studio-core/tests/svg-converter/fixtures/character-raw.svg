@@ -1,0 +1,21 @@
+<svg width="512" height="768" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <defs>
+    <radialGradient id="skin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffe0c2"/><stop offset="1" stop-color="#e8a877"/></radialGradient>
+    <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa8"/><stop offset="1" stop-color="#c2185b"/></linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="256" cy="728" rx="120" ry="20" fill="#000" opacity="0.18"/>
+  <g id="leg-left"><rect x="200" y="560" width="36" height="140" rx="18" fill="url(#skin)"/><ellipse cx="214" cy="708" rx="34" ry="16" fill="#5a3a8a"/></g>
+  <g id="leg-right"><rect x="276" y="560" width="36" height="140" rx="18" fill="url(#skin)"/><ellipse cx="298" cy="708" rx="34" ry="16" fill="#5a3a8a"/></g>
+  <g id="arm-left"><rect x="118" y="360" width="40" height="170" rx="20" fill="url(#skin)" transform="rotate(8 138 360)"/></g>
+  <g id="body"><path d="M150 360 Q256 330 362 360 L400 600 Q256 640 112 600 Z" fill="url(#dress)"/></g>
+  <g id="head">
+    <ellipse cx="256" cy="230" rx="130" ry="140" fill="#3a2418"/>
+    <ellipse cx="256" cy="250" rx="108" ry="116" fill="url(#skin)"/>
+    <path d="M148 210 Q256 120 364 210 Q300 170 256 175 Q210 170 148 210Z" fill="#3a2418"/>
+    <ellipse cx="214" cy="248" rx="14" ry="20" fill="#2a1b14"/><ellipse cx="298" cy="248" rx="14" ry="20" fill="#2a1b14"/>
+    <circle cx="210" cy="240" r="5" fill="#fff"/><circle cx="294" cy="240" r="5" fill="#fff"/>
+    <ellipse cx="180" cy="290" rx="18" ry="11" fill="#f59aa0" opacity="0.8"/><ellipse cx="332" cy="290" rx="18" ry="11" fill="#f59aa0" opacity="0.8"/>
+    <ellipse id="mouth" cx="256" cy="318" rx="22" ry="8" fill="#b23a55"/>
+  </g>
+  <g id="arm-right"><rect x="354" y="360" width="40" height="170" rx="20" fill="url(#skin)" transform="rotate(-8 374 360)"/><circle id="hand-right" cx="388" cy="536" r="24" fill="url(#skin)"/></g>
+</svg>

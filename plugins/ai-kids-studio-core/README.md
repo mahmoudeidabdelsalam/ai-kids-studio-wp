@@ -29,10 +29,55 @@ Response:
     "wp": "7.1.5",
     "time": "2026-12-04T00:00:00+00:00",
     "ai_configured": false,
-    "render_worker_configured": false
+    "render_worker_configured": false,
+    "svg_converter_configured": false
   }
 }
 ```
+
+---
+
+### Assets (upload)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/assets` | Multipart upload, field `file`. Allowed: `glb`, `gltf`, `png`, `jpg`, `webp`, `gif`, `svg` (max 50 MB) |
+
+Content is sniffed, not trusted by extension (GLB must start with `glTF`, glTF must parse, images must be real images).
+**SVG uploads are never stored raw** — they go through the same sanitizer as converted SVGs. Response: `{ ok, data: { id, url, mime, kind: "model"|"image"|"svg", thumbnail_url } }`.
+
+---
+
+### Image → SVG (Unlimited-SVG)
+
+Converts a character/background image into an editable SVG with [baidu/Unlimited-SVG](https://github.com/baidu/Unlimited-SVG).
+The model needs an **NVIDIA GPU** and is served by vLLM as an OpenAI-compatible API, so it runs on a separate host
+(not inside WordPress, not on Cloudflare Free). Until an endpoint is configured every route answers
+`503 aks_svg_not_configured` — nothing is simulated.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/svg/convert` | Body `{source_attachment_id, target: "character"\|"background", temperature?}`. Creates a job → `202` |
+| GET | `/svg/jobs/{id}` | `queued` → `processing` → `completed` (with `result`) or `failed` (with `error`). Jobs expire after 3 days |
+| GET | `/svg/test` | Admin only. Converts a generated test image end-to-end |
+
+Pipeline: source image → composited on white → fitted into a gray 2048×2048 PNG (same preprocessing as the reference client) → `POST {base}/chat/completions`
+(`<image> SVG:` prompt, `max_tokens` 30000) → first `<svg>…</svg>` → **allow-list sanitizer** → stored as an attachment flagged `aks_svg_sanitized`.
+
+The sanitizer drops scripts, `foreignObject`, animation elements, event handlers, `javascript:`/external `href`s and `url()`s, `@import`,
+DOCTYPE/ENTITY (XXE) and anything over 5 MB; it repairs missing `xmlns` and derives a `viewBox` from `width`/`height`.
+A conversion is never linked automatically: the client previews it and then sets `svg_attachment_id` (or the background's `attachment_id`).
+
+Jobs run through **WP-Cron** (`aks_svg_run_job`). On production, trigger cron from the system (`wp cron event run --due-now` every minute)
+so jobs do not depend on site traffic.
+
+**Serving the model** (on the GPU host, see the Unlimited-SVG README for the exact, current command and weights):
+serve it with vLLM, note the `--served-model-name` (default expected here: `Unlimited-SVG`) and the port, then set
+the base URL to e.g. `http://gpu-host:10000/v1` in Studio Settings and press **Convert a test image**.
+
+**2D puppets.** The Next.js app animates a sanitized SVG with the Web Animations API. Layers named `head`, `mouth`, `arm-right`,
+`leg-left`, `leg-right` move individually; any other SVG moves as one body. A model's redraw is flat artwork, not a rig, so
+per-limb motion only works when those ids exist (rename layers in the SVG if needed).
 
 ---
 
@@ -50,11 +95,14 @@ Fields:
 - `name` (string, required on create)
 - `description` (string)
 - `model_attachment_id` (integer — WP Media Library GLB/glTF attachment ID)
+- `svg_attachment_id` (integer — a **studio-sanitized** SVG attachment for a 2D puppet; see [Image → SVG](#image--svg-unlimited-svg). Arbitrary Media Library SVGs are rejected with `aks_invalid_svg`)
 - `accent_color` (string — CSS hex)
 - `tags` (array of strings)
 
 Read-only response extras:
 - `model_url` — resolved attachment URL
+- `svg_url` — resolved SVG URL (empty when none)
+- `render_mode` — `2d` (SVG puppet) \| `3d` (GLB/glTF) \| `image` (still picture) \| `none`. A sanitized SVG wins over a model
 - `thumbnail_url` — post thumbnail or attachment image preview
 - `animations` — array of `animation_id` strings compatible with this character
 
@@ -188,6 +236,11 @@ When no Render Worker URL is configured, jobs are created with status `not_confi
 | AI base URL | e.g. `https://api.openai.com/v1` |
 | AI API key | Server-side only, never exposed |
 | AI model | e.g. `gpt-4o-mini` |
+| SVG endpoint base URL | OpenAI-compatible Unlimited-SVG endpoint, e.g. `http://gpu-host:10000/v1`. Empty = disabled |
+| SVG API key | Optional bearer token |
+| SVG model name | Served model name (default `Unlimited-SVG`) |
+| SVG temperature | 0–0.3 flat cartoons/diagrams, 0.5–0.8 natural scenes |
+| SVG timeout | Seconds to wait for a conversion (default 900) |
 | Render Worker URL | Base URL of the Blender/FFmpeg worker |
 | Render Worker token | Shared secret for worker callbacks |
 | CORS Origins | One origin per line |

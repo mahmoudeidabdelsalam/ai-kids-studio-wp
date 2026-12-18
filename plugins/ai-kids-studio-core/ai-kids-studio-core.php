@@ -30,6 +30,8 @@ require_once AKS_CORE_DIR . 'includes/class-scenes.php';
 require_once AKS_CORE_DIR . 'includes/class-story-planner.php';
 require_once AKS_CORE_DIR . 'includes/class-render-manager.php';
 require_once AKS_CORE_DIR . 'includes/class-ai-provider.php';
+require_once AKS_CORE_DIR . 'includes/class-svg-converter.php';
+require_once AKS_CORE_DIR . 'includes/class-assets.php';
 require_once AKS_CORE_DIR . 'includes/class-rest-api.php';
 require_once AKS_CORE_DIR . 'includes/class-settings.php';
 
