@@ -75,6 +75,12 @@ so jobs do not depend on site traffic.
 serve it with vLLM, note the `--served-model-name` (default expected here: `Unlimited-SVG`) and the port, then set
 the base URL to e.g. `http://gpu-host:10000/v1` in Studio Settings and press **Convert a test image**.
 
+**Backgrounds (the intended use).** Unlimited-SVG is used for **backgrounds**: in the studio UI, uploading a PNG/JPG/WebP background
+starts a conversion job automatically; when it completes the background's `attachment_id` is switched to the sanitized SVG and the
+background reports `kind: "svg"`. The Next.js scene preview then animates it (slow camera drift, depth-based parallax per top-level
+layer, and cloud/sun/water/tree/star/bird motion for layers whose `id`/`class` names say so; full-canvas layers such as the sky stay
+still). If conversion is not configured or fails, the original image is kept as a static background. Characters are uploaded as 3D models.
+
 **2D puppets.** The Next.js app animates a sanitized SVG with the Web Animations API. Layers named `head`, `mouth`, `arm-right`,
 `leg-left`, `leg-right` move individually; any other SVG moves as one body. A model's redraw is flat artwork, not a rig, so
 per-limb motion only works when those ids exist (rename layers in the SVG if needed).

@@ -62,7 +62,13 @@ class AKS_Core_Backgrounds extends AKS_Core_Entity_Base {
 		$item['kind'] = '';
 		if ( $attachment_id ) {
 			$mime = (string) get_post_mime_type( $attachment_id );
-			$item['kind'] = in_array( $mime, array( 'model/gltf-binary', 'model/gltf+json' ), true ) ? 'model' : 'image';
+			if ( in_array( $mime, array( 'model/gltf-binary', 'model/gltf+json' ), true ) ) {
+				$item['kind'] = 'model';
+			} elseif ( 'image/svg+xml' === $mime ) {
+				$item['kind'] = 'svg'; // sanitized SVG: the stage animates it
+			} else {
+				$item['kind'] = 'image';
+			}
 		}
 		$item['thumbnail_url'] = $attachment_id ? (string) ( wp_get_attachment_image_url( $attachment_id, 'medium' ) ?: '' ) : '';
 		if ( ! $item['thumbnail_url'] && $attachment_id && 'image/svg+xml' === get_post_mime_type( $attachment_id ) ) {
