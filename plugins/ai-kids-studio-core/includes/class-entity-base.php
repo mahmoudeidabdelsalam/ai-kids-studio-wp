@@ -223,6 +223,10 @@ abstract class AKS_Core_Entity_Base {
 		if ( ! $post || $post->post_type !== static::post_type() ) {
 			return new WP_Error( 'aks_not_found', __( 'Item not found.', 'ai-kids-studio-core' ), array( 'status' => 404 ) );
 		}
+		$validation = static::validate_update( $post->ID, $request );
+		if ( is_wp_error( $validation ) ) {
+			return $validation;
+		}
 		if ( isset( $request['name'] ) ) {
 			wp_update_post( array( 'ID' => $post->ID, 'post_title' => sanitize_text_field( (string) $request['name'] ) ) );
 		}
@@ -256,6 +260,11 @@ abstract class AKS_Core_Entity_Base {
 
 	/** Hook for entity-specific create validation (returns WP_Error|null). */
 	protected static function validate_create( int $post_id, WP_REST_Request $request ) {
+		return null;
+	}
+
+	/** Hook for entity-specific update validation (returns WP_Error|null). */
+	protected static function validate_update( int $post_id, WP_REST_Request $request ) {
 		return null;
 	}
 }

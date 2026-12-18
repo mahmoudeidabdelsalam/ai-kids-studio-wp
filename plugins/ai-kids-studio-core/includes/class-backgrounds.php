@@ -34,6 +34,10 @@ class AKS_Core_Backgrounds extends AKS_Core_Entity_Base {
 		);
 	}
 
+	protected static function validate_update( int $post_id, WP_REST_Request $request ) {
+		return self::validate_create( $post_id, $request );
+	}
+
 	protected static function validate_create( int $post_id, WP_REST_Request $request ) {
 		$attachment_id = (int) $request->get_param( 'attachment_id' );
 		if ( $attachment_id > 0 ) {
@@ -42,6 +46,9 @@ class AKS_Core_Backgrounds extends AKS_Core_Entity_Base {
 				return new WP_Error( 'aks_invalid_attachment', __( 'attachment_id must reference a Media Library attachment.', 'ai-kids-studio-core' ), array( 'status' => 400 ) );
 			}
 			$mime = (string) get_post_mime_type( $attachment_id );
+			if ( 'image/svg+xml' === $mime && ! AKS_Core_Svg_Converter::is_sanitized_svg( $attachment_id ) ) {
+				return new WP_Error( 'aks_invalid_svg', __( 'SVG backgrounds must be created by the studio (converted or uploaded through /assets), so they are guaranteed sanitized.', 'ai-kids-studio-core' ), array( 'status' => 400 ) );
+			}
 			if ( ! ( str_starts_with( $mime, 'image/' ) || in_array( $mime, array( 'model/gltf-binary', 'model/gltf+json' ), true ) ) ) {
 				return new WP_Error( 'aks_invalid_background', __( 'Backgrounds must be image or GLB/glTF attachments.', 'ai-kids-studio-core' ), array( 'status' => 400 ) );
 			}
@@ -58,6 +65,9 @@ class AKS_Core_Backgrounds extends AKS_Core_Entity_Base {
 			$item['kind'] = in_array( $mime, array( 'model/gltf-binary', 'model/gltf+json' ), true ) ? 'model' : 'image';
 		}
 		$item['thumbnail_url'] = $attachment_id ? (string) ( wp_get_attachment_image_url( $attachment_id, 'medium' ) ?: '' ) : '';
+		if ( ! $item['thumbnail_url'] && $attachment_id && 'image/svg+xml' === get_post_mime_type( $attachment_id ) ) {
+			$item['thumbnail_url'] = $item['attachment_url'];
+		}
 		return $item;
 	}
 }

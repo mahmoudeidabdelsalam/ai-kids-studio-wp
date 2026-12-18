@@ -20,18 +20,31 @@ class AKS_Core_Characters extends AKS_Core_Entity_Base {
 		return array(
 			'description'        => array( 'meta' => 'description', 'type' => 'textarea', 'default' => '' ),
 			'model_attachment_id' => array( 'meta' => 'model_attachment_id', 'type' => 'id', 'default' => 0 ),
+			'svg_attachment_id'  => array( 'meta' => 'svg_attachment_id', 'type' => 'id', 'default' => 0 ),
 			'accent_color'       => array( 'meta' => 'accent_color', 'type' => 'hex', 'default' => '#6C5CE7' ),
 			'tags'               => array( 'meta' => 'tags', 'type' => 'array', 'default' => array() ),
 		);
 	}
 
 	protected static function validate_create( int $post_id, WP_REST_Request $request ) {
+		return self::validate_attachments( $request );
+	}
+
+	protected static function validate_update( int $post_id, WP_REST_Request $request ) {
+		return self::validate_attachments( $request );
+	}
+
+	private static function validate_attachments( WP_REST_Request $request ) {
 		$attachment_id = (int) $request->get_param( 'model_attachment_id' );
 		if ( $attachment_id > 0 ) {
 			$check = self::check_model_attachment( $attachment_id );
 			if ( is_wp_error( $check ) ) {
 				return $check;
 			}
+		}
+		$svg_id = (int) $request->get_param( 'svg_attachment_id' );
+		if ( $svg_id > 0 && ! AKS_Core_Svg_Converter::is_sanitized_svg( $svg_id ) ) {
+			return new WP_Error( 'aks_invalid_svg', __( 'svg_attachment_id must be an SVG created by the studio (converted or uploaded through /assets), so it is guaranteed sanitized.', 'ai-kids-studio-core' ), array( 'status' => 400 ) );
 		}
 		return null;
 	}
@@ -64,6 +77,23 @@ class AKS_Core_Characters extends AKS_Core_Entity_Base {
 				$item['thumbnail_url'] = (string) $thumb;
 			}
 		}
+		$svg_id            = (int) ( $item['svg_attachment_id'] ?? 0 );
+		$item['svg_url']   = $svg_id ? (string) wp_get_attachment_url( $svg_id ) : '';
+		$model_mime        = $attachment_id ? (string) get_post_mime_type( $attachment_id ) : '';
+		// 2d = sanitized SVG puppet, 3d = GLB/glTF, image = a still picture, none = nothing uploaded yet.
+		if ( $svg_id ) {
+			$item['render_mode'] = '2d';
+		} elseif ( str_starts_with( $model_mime, 'model/' ) ) {
+			$item['render_mode'] = '3d';
+		} elseif ( $attachment_id ) {
+			$item['render_mode'] = 'image';
+		} else {
+			$item['render_mode'] = 'none';
+		}
+		if ( ! $item['thumbnail_url'] && $svg_id ) {
+			$item['thumbnail_url'] = $item['svg_url'];
+		}
+		$item['model_mime'] = $model_mime;
 		$item['animations'] = AKS_Core_Animations::ids_for_character( (int) $post->ID );
 		return $item;
 	}

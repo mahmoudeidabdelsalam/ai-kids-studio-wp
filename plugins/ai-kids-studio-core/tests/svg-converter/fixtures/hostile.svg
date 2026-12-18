@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100" onload="alert(1)">
+<script>alert('xss')</script>
+<foreignObject width="100" height="100"><div xmlns="http://www.w3.org/1999/xhtml">pwn</div></foreignObject>
+<style>@import url(http://evil.example/x.css); .a{fill:red;background:url(http://evil.example/p.png)} .b{fill:url(#g)}</style>
+<defs><linearGradient id="g"><stop offset="0" stop-color="#0f0"/></linearGradient></defs>
+<a xlink:href="javascript:alert(2)"><rect id="keep" width="10" height="10" fill="url(http://evil.example/f)" onclick="alert(3)"/></a>
+<use xlink:href="http://evil.example/sprite.svg#x"/>
+<use xlink:href="#keep" id="ok-use"/>
+<image href="http://evil.example/track.png" width="5" height="5"/>
+<animate attributeName="href" to="javascript:alert(4)"/>
+<circle id="c1" cx="50" cy="50" r="20" fill="#ff0000" style="stroke:url(javascript:1);stroke-width:2"/>
+</svg>

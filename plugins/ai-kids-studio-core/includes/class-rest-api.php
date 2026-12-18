@@ -154,6 +154,7 @@ class AKS_Core_Rest_Api {
 					'time'      => gmdate( 'c' ),
 					'ai_configured'          => AKS_Core_AI_Provider::is_configured(),
 					'render_worker_configured' => AKS_Core_Render_Manager::is_worker_configured(),
+					'svg_converter_configured' => AKS_Core_Svg_Converter::is_configured(),
 				),
 			)
 		);
